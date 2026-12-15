@@ -231,10 +231,11 @@ export default function EditBar({ publisher }: { publisher: Publisher }) {
         flash: { tone: 'alert', label: COPY.failedLabel, text: COPY.partlyFailed(r.failed), announce: true },
       });
     } else {
-      const body = r.gone ? COPY.publishedGone(r.gone) : COPY.publishedBody;
+      const body = r.gone ? COPY.publishedGone(r.gone) : r.revalidated ? COPY.publishedBody : COPY.publishedLate;
+      const tone = r.gone || !r.revalidated ? 'warn' : 'ok';
       setUi({
         phase: 'published',
-        flash: { tone: r.gone ? 'warn' : 'ok', label: COPY.publishedLabel, text: body, announce: true },
+        flash: { tone, label: COPY.publishedLabel, text: body, announce: true },
       });
       setTimeout(() => getUi().phase === 'published' && setUi({ phase: 'idle' }), PUBLISHED_FOR_MS);
     }

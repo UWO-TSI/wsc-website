@@ -3,14 +3,15 @@
  *
  * This file is the single source of truth for three things:
  *
- *   1. The compiled-in fallback a component renders when the database
- *      row is missing, the fetch fails, or Supabase is down. The site
- *      never shows a blank headline because of a network blip.
- *   2. The key space. `SiteContentKey` is derived from it, so a typo in
+ *   1. The key space. `SiteContentKey` is derived from it, so a typo in
  *      a component is a compile error rather than a silently empty string.
- *   3. The seed. `scripts/gen-site-content-seed.mjs` writes
- *      `supabase/migrations/20260929000002_site_content_seed.sql` from
- *      this object, so the defaults and the seed cannot drift apart.
+ *   2. The editor's metadata per key: kind, page, section, label, ceiling
+ *      and help.
+ *   3. The seed. `value` is the first value a NEW key gets in the
+ *      database: `scripts/gen-site-content-seed.mjs` writes the seed
+ *      migration from it. It is never rendered. The site shows only the
+ *      database value (src/lib/content/server.ts), so what an admin
+ *      published is the only text a visitor can see.
  *
  * Keys are `page.section.element`. Admins can change a value, never a key,
  * a kind or a ceiling: the database grants UPDATE on the value column only.
@@ -44,6 +45,7 @@ export const CONTENT_PAGES = [
 export type ContentPage = (typeof CONTENT_PAGES)[number];
 
 export interface ContentEntry {
+  /** Seed for a new key's row only. Never rendered. */
   value: string;
   kind: ContentKind;
   page: ContentPage;
@@ -180,8 +182,3 @@ export const SITE_CONTENT = {
 } as const satisfies Record<string, ContentEntry>;
 
 export type SiteContentKey = keyof typeof SITE_CONTENT;
-
-/** Fallback value per key. */
-export const SITE_CONTENT_DEFAULTS = Object.fromEntries(
-  Object.entries(SITE_CONTENT).map(([key, entry]) => [key, entry.value])
-) as Record<SiteContentKey, string>;

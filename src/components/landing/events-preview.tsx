@@ -1,6 +1,6 @@
 'use client';
 
-import { format, parseISO, startOfDay } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 import type { Event, QueryError } from '@/types/database';
 import SectionHead from '@/components/ui/section-head';
@@ -9,6 +9,7 @@ import RowSkeleton from '@/components/ui/row-skeleton';
 import { useReveal } from '@/lib/reveal';
 import { formatTime, registerHref } from '@/lib/event-display';
 import Chip from '@/components/ui/chip';
+import { useToday } from '@/providers/site-content-provider';
 
 /*
   NextEvent: what is coming up, with the soonest event given the space.
@@ -44,10 +45,11 @@ interface EventsPreviewProps {
   error: QueryError | null;
 }
 
-/* parseISO, not new Date(): a bare 'YYYY-MM-DD' parses as UTC midnight,
-   which is the previous evening in London, Ontario. */
-function isUpcoming(date: string) {
-  return parseISO(date) >= startOfDay(new Date());
+/* Both sides are bare 'YYYY-MM-DD' strings, which compare as dates. `today`
+   comes from useToday, so a cached page hydrates with the day it was
+   rendered on. */
+function isUpcoming(date: string, today: string) {
+  return date.slice(0, 10) >= today;
 }
 
 function whenOf(event: Event, past = false) {
@@ -58,13 +60,14 @@ function whenOf(event: Event, past = false) {
 
 export default function EventsPreview({ events, loading, error }: EventsPreviewProps) {
   const ref = useReveal<HTMLDivElement>();
+  const today = useToday();
 
   const published = events.filter((event) => event.published);
   const upcoming = published
-    .filter((event) => isUpcoming(event.date))
+    .filter((event) => isUpcoming(event.date, today))
     .sort((a, b) => a.date.localeCompare(b.date));
   const recent = published
-    .filter((event) => !isUpcoming(event.date))
+    .filter((event) => !isUpcoming(event.date, today))
     .sort((a, b) => b.date.localeCompare(a.date));
   /* Past events stand in only when nothing is upcoming. */
   const past = upcoming.length === 0 && recent.length > 0;

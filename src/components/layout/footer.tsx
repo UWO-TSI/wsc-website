@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import Slab from "@/components/ui/slab";
-import { useSiteContent } from "@/providers/site-content-provider";
+import { useSiteContent, useToday } from "@/providers/site-content-provider";
 import { EditableText, useEditMode } from "@/edit";
 import EditableLink from "@/edit/editable-link";
 
@@ -42,7 +42,7 @@ const SOCIAL_LINKS = [
 ] as const;
 
 export default function Footer() {
-  const year = new Date().getFullYear();
+  const year = useToday().slice(0, 4);
   const { text } = useSiteContent();
   const { editing } = useEditMode();
   const email = text("footer.contact.email");

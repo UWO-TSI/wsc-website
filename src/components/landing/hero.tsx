@@ -2,7 +2,7 @@
 
 import Slab from '@/components/ui/slab';
 import { EditableButton, EditableImage, EditableLines, EditableText, useEditMode } from '@/edit';
-import { usePreloader } from '@/providers/preloader-provider';
+import { useCurtainHold, usePreloader } from '@/providers/preloader-provider';
 import { useReveal, cascade } from '@/lib/reveal';
 import { useSiteContent } from '@/providers/site-content-provider';
 
@@ -47,7 +47,8 @@ import { useSiteContent } from '@/providers/site-content-provider';
   The photo is a sibling of the head, not a child: the clip rules match any
   running ancestor, so inside the head it would unclip with the title
   whether its bytes had landed or not. It runs its own Clip Reveal, held
-  under the Curtain like the title.
+  under the Curtain like the title, and it holds the Curtain itself until
+  its bytes have settled, so the Curtain never lifts onto an empty slab.
 */
 
 const NAME_KEYS = ['home.hero.title_line2', 'home.hero.title_line3', 'home.hero.title_line4'] as const;
@@ -63,6 +64,7 @@ const NAME_GAP = 'mt-[max(0.22em,12px)]!';
 
 export default function Hero() {
   const { complete } = usePreloader();
+  const releaseCurtain = useCurtainHold();
   const ref = useReveal<HTMLDivElement>({ immediate: true, enabled: complete });
   const { text } = useSiteContent();
   const { editing } = useEditMode();
@@ -81,6 +83,7 @@ export default function Hero() {
         sizes="100vw"
         className="absolute! inset-0 rounded-[inherit]"
         hold={!complete}
+        onReady={releaseCurtain}
         priority
         veil
       />

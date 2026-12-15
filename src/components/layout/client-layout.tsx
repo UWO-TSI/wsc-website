@@ -6,7 +6,8 @@ import { AnimatePresence } from 'framer-motion';
 import { PreloaderProvider, usePreloader } from '@/providers/preloader-provider';
 import { CursorProvider } from '@/providers/cursor-provider';
 import { LenisProvider } from '@/providers/lenis-provider';
-import { SiteContentProvider } from '@/providers/site-content-provider';
+import { SiteContentProvider, type SiteContentRow } from '@/providers/site-content-provider';
+import type { SiteImage } from '@/types/database';
 import { CustomCursor } from '@/components/cursor/custom-cursor';
 import Preloader from '@/components/layout/preloader';
 import Nav from '@/components/layout/nav';
@@ -27,8 +28,14 @@ function subscribeMotion(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  const { complete, markComplete } = usePreloader();
+interface ContentProps {
+  content: SiteContentRow[];
+  images: SiteImage[];
+  renderedOn: string;
+}
+
+function Shell({ children, content, images, renderedOn }: ContentProps & { children: React.ReactNode }) {
+  const { complete, markRailDone } = usePreloader();
   const motionAllowed = useSyncExternalStore(
     subscribeMotion,
     () => window.matchMedia(MOTION_OK).matches,
@@ -37,13 +44,13 @@ function Shell({ children }: { children: React.ReactNode }) {
   const behindCurtain = !complete && motionAllowed;
 
   return (
-    <SiteContentProvider>
+    <SiteContentProvider content={content} images={images} renderedOn={renderedOn}>
       <CursorProvider>
         <LenisProvider>
           <CustomCursor />
 
           <AnimatePresence mode="wait">
-            {!complete && <Preloader key="preloader" onLoadComplete={markComplete} />}
+            {!complete && <Preloader key="preloader" onRailDone={markRailDone} />}
           </AnimatePresence>
 
           <a href="#main-content" className="skip" inert={behindCurtain}>
@@ -63,7 +70,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function ClientLayout({ children }: { children: React.ReactNode }) {
+export default function ClientLayout({
+  children,
+  ...data
+}: ContentProps & { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdmin = pathname?.startsWith('/admin') || pathname?.startsWith('/auth');
 
@@ -75,7 +85,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <PreloaderProvider>
-      <Shell>{children}</Shell>
+      <Shell {...data}>{children}</Shell>
     </PreloaderProvider>
   );
 }

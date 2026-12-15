@@ -13,7 +13,7 @@ interface QueryFilter {
   value: unknown;
 }
 
-interface QueryOptions {
+interface QueryOptions<T> {
   select?: string;
   orderBy?: string;
   ascending?: boolean;
@@ -32,6 +32,14 @@ interface QueryOptions {
    * same table gets the rows visitors will see after Publish.
    */
   editList?: boolean;
+  /**
+   * The rows the server already read for this page
+   * (src/lib/content/server.ts). With them the hook starts loaded and a
+   * visitor never queries from the browser. Once the edit engine loads,
+   * the hook reads live (drafts, hidden rows) and refetches after Publish,
+   * showing these rows until the first answer lands.
+   */
+  initialData?: T[];
 }
 
 /**
@@ -44,7 +52,7 @@ interface QueryOptions {
  */
 export function useSupabaseQuery<T>(
   table: string,
-  options: QueryOptions = {}
+  options: QueryOptions<T> = {}
 ): QueryResult<T> {
   const {
     select = '*',
@@ -54,9 +62,14 @@ export function useSupabaseQuery<T>(
     filters: givenFilters = [],
     enabled = true,
     editList = false,
+    initialData,
   } = options;
 
   const { engine, status, rev, refresh } = useEditSnapshot();
+  /* Server rows stand until edit mode starts; without them the hook reads
+     from the browser as before (the editor's own lookups). */
+  const seeded = initialData !== undefined;
+  const live = !seeded || engine !== null;
 
   /*
     In edit mode a list table is read without its visibility filter (an
@@ -68,8 +81,8 @@ export function useSupabaseQuery<T>(
     engine && table in LIST_VISIBILITY_COLUMN ? LIST_VISIBILITY_COLUMN[table as ListTable] : null;
   const filters = visibility ? givenFilters.filter((f) => f.column !== visibility) : givenFilters;
 
-  const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<T[]>(initialData ?? []);
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState<QueryError | null>(null);
   /*
     Only the first load shows the loading state. A refetch after a save keeps
@@ -77,10 +90,10 @@ export function useSupabaseQuery<T>(
     a spinner and back (the flicker editors saw on every save). After an
     error nothing usable is on screen, so a retry shows loading again.
   */
-  const loadedRef = useRef(false);
+  const loadedRef = useRef(seeded);
 
   const fetchData = useCallback(async () => {
-    if (!enabled) {
+    if (!enabled || !live) {
       setLoading(false);
       return;
     }
@@ -121,7 +134,7 @@ export function useSupabaseQuery<T>(
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table, select, orderBy, ascending, thenBy, JSON.stringify(filters), enabled]);
+  }, [table, select, orderBy, ascending, thenBy, JSON.stringify(filters), enabled, live]);
 
   useEffect(() => {
     fetchData();
@@ -131,7 +144,7 @@ export function useSupabaseQuery<T>(
      draft change: the engine leaves hidden and removed rows out of every
      list while Preview is on. */
   const shown = useMemo(() => {
-    if (!engine) return data;
+    if (!engine) return initialData ?? data;
     const rows = engine.rows(table, data);
     if (!visibility || editList) return rows;
     const list = engine.list(table as ListTable);
@@ -140,7 +153,7 @@ export function useSupabaseQuery<T>(
       return r[visibility] !== false && list.state(String(r.id)) !== 'removing';
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, status, rev, table, data, visibility, editList]);
+  }, [engine, status, rev, table, data, initialData, visibility, editList]);
 
   return { data: shown, loading, error, refetch: fetchData };
 }

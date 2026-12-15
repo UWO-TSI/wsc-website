@@ -8,7 +8,6 @@ import CentredHead from '@/components/ui/centred-head';
 import RevealImage from '@/components/ui/reveal-image';
 import { ListEditBranch, useListEditBranch } from '@/edit/list-draft';
 import { useDraftFile } from '@/edit';
-import { EVENT_FORMAT_FALLBACKS } from '@/lib/event-format-fallbacks';
 import { SITE_IMAGES_BUCKET } from '@/lib/image-slots';
 import { getPublicUrl } from '@/lib/supabase/storage';
 import { useSupabaseQuery } from '@/lib/supabase/hooks/use-supabase-query';
@@ -21,17 +20,16 @@ import type { EventFormat } from '@/types/database';
   the companies involved in .meta. An empty body or meta line is left out,
   so the live site never shows a placeholder.
 
-  The fallback cards show while the query is in flight and if it fails, so
-  the row never shows empty; once it answers, the database wins. When it
-  answers with no visible card the whole section is left out, so the
-  heading never shows over nothing. `visible` is filtered here too: a
+  The cards are read on the server with the page (`initial`), so the first
+  HTML holds exactly the published cards; there is no built-in set. With
+  no visible card the whole section is left out, so the heading never
+  shows over nothing. `visible` is filtered here too: a
   signed-in admin's RLS can read hidden rows.
 
   While editing, the engine's formats editor renders every row instead,
   hidden ones included, in the same CardRow with the Add tile last
   (src/edit/list-draft.ts). If the query fails while editing, the error
-  and its retry show in place of the row: the fallback cards are not rows
-  and cannot be edited.
+  and its retry show in place of the row.
 
   design-system/components.md, FormatCard and CardRow.
 */
@@ -43,17 +41,18 @@ export const FORMAT_CARD = 'flex h-full flex-col gap-5 rounded-lg bg-page p-3 sh
 export const FORMAT_PHOTO = 'aspect-[4/5] w-full rounded-md';
 export const FORMAT_PHOTO_SIZES = '(max-width: 700px) 280px, 460px';
 
-export default function FormatsSection() {
+export default function FormatsSection({ initial }: { initial: EventFormat[] }) {
   const { data, loading, error, refetch } = useSupabaseQuery<EventFormat>('event_formats', {
     filters: VISIBLE,
     editList: true,
+    initialData: initial,
   });
   const listEditing = useListEditBranch();
   /* A photo chosen in edit mode and not yet published shows in Preview. */
   const draftFile = useDraftFile('event_formats');
   const listRef = useRef<HTMLUListElement>(null);
 
-  const formats = (loading || error ? EVENT_FORMAT_FALLBACKS : data).filter((f) => f.visible);
+  const formats = data.filter((f) => f.visible);
 
   if (!listEditing && !loading && !error && formats.length === 0) return null;
 

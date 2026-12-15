@@ -78,10 +78,11 @@ Also `site_content` (every editable string, admins UPDATE `value` only), `site_i
 1. **Never touch `supabase/`** — production migrations, RLS, security policies
 2. **Object names only in DB** — always call `getPublicUrl(bucket, objectName)` at runtime, never store full URLs
 3. **`deleteContentItem` is storage-first** — delete storage file before DB row; 3-retry on DB delete. Do not change order.
-4. **All Supabase queries are client-side** — keep `'use client'`, do not move to Server Components
+4. **Public pages read on the server; edit mode and `/admin` read in the browser.** Public reads go through `src/lib/content/server.ts` only: tagged fetches cached for 5 minutes, and Publish calls `/api/revalidate` to rebuild the pages that read the tables it wrote. Each page passes the rows to its client view as `initialData`. A failed read throws; never render a stand-in value.
 5. **`is_admin()` RPC is the only admin check** — never replace with JWT claims or localStorage
 6. **RLS stays enabled** — do not disable or bypass
-7. **Anon key only in frontend** — never expose service role key client-side
+7. **Anon key only**, in the browser and on the server. Never use the service role key in the app.
+8. **The database value is the only value shown.** No compiled-in fallbacks for copy, lists or photos. `SITE_CONTENT[key].value` in `src/lib/site-content-defaults.ts` is the seed for a new key's row and is never rendered.
 
 ### Environment Variables
 

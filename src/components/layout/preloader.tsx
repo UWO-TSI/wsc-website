@@ -6,13 +6,15 @@ import { curtain } from "@/lib/motion";
 
 /*
   The Curtain. A fixed panel at --layer-curtain carrying the club shark and a
-  2px progress rail that fills over 900ms, then the panel exits
-  translateY(-101%) over --d-arrive on --e-exit.
+  2px progress rail that fills over 900ms. The panel then exits
+  translateY(-101%) over --d-arrive on --e-exit once nothing holds it
+  (src/providers/preloader-provider.tsx: the hero photo holds it, up to a
+  cap).
 
   The ground is --logo-ground, the constant near-black used behind every
   supplied mark.
 
-  Under reduced motion it never paints: onLoadComplete fires on mount and
+  Under reduced motion it never paints: onRailDone fires on mount and
   the panel is display:none from the first byte (motion-reduce:hidden).
   The media query is read in CSS for the paint and in the effect for the
   handoff, never during render: the server cannot know the preference, so
@@ -26,18 +28,18 @@ import { curtain } from "@/lib/motion";
 const RAIL_FILL_MS = 900;
 
 interface PreloaderProps {
-  onLoadComplete: () => void;
+  onRailDone: () => void;
 }
 
-export default function Preloader({ onLoadComplete }: PreloaderProps) {
+export default function Preloader({ onRailDone }: PreloaderProps) {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      onLoadComplete();
+      onRailDone();
       return;
     }
-    const timer = setTimeout(onLoadComplete, RAIL_FILL_MS);
+    const timer = setTimeout(onRailDone, RAIL_FILL_MS);
     return () => clearTimeout(timer);
-  }, [onLoadComplete]);
+  }, [onRailDone]);
 
   return (
     <motion.div

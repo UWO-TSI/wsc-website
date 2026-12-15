@@ -66,6 +66,9 @@ export const COPY = {
   // Publish results
   publishedLabel: 'Published',
   publishedBody: 'Published. Visitors see the changes now.',
+  /* The writes landed but the public pages could not be told to rebuild;
+     the cache catches up on its own (REVALIDATE_SECONDS). */
+  publishedLate: 'Published. Visitors see the changes within 5 minutes.',
   /* Not in the spec table: a change to an item that was removed in another
      tab or by another admin is dropped from the draft. */
   publishedGone: (n: number) =>

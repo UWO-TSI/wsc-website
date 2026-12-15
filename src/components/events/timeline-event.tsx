@@ -1,8 +1,8 @@
-import { format, isBefore, parseISO, startOfDay } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import Chip from '@/components/ui/chip';
 import { EditableButton, useEditMode } from '@/edit';
 import { formatTime, registerHref } from '@/lib/event-display';
-import { useSiteContent } from '@/providers/site-content-provider';
+import { useSiteContent, useToday } from '@/providers/site-content-provider';
 import type { Event } from '@/types/database';
 
 /*
@@ -36,7 +36,9 @@ export default function TimelineEvent({ event, index }: TimelineEventProps) {
   const { editing } = useEditMode();
   const { text } = useSiteContent();
   const date = parseISO(event.date);
-  const isPast = isBefore(startOfDay(date), startOfDay(new Date()));
+  /* Bare 'YYYY-MM-DD' strings compare as dates; useToday keeps a cached
+     page's hydration on the day it was rendered. */
+  const isPast = event.date.slice(0, 10) < useToday();
 
   /* Null for anything that is not an http(s) URL (src/lib/event-display.ts). */
   const registerUrl = registerHref(event.register_url);

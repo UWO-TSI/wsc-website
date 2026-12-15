@@ -5,7 +5,6 @@ import CentredHead from '@/components/ui/centred-head';
 import StatFigure, { rowEm } from '@/components/ui/stat-figure';
 import { EditableText, useEditMode } from '@/edit';
 import { useSupabaseQuery } from '@/lib/supabase/hooks/use-supabase-query';
-import { SITE_STAT_FALLBACKS } from '@/lib/site-stat-fallbacks';
 import { LIMITS } from '@/lib/admin-config';
 import { ListEditBranch, useListEditBranch } from '@/edit/list-draft';
 import { useSiteContent } from '@/providers/site-content-provider';
@@ -29,10 +28,10 @@ import type { SiteStat } from '@/types/database';
   centred under the first two. Each figure fits its cell (StatFigure,
   `fit`), so no value the editor allows overlaps its neighbour.
 
-  The figures are the club's own claims in site_stats. The fallback set
-  shows while the query is in flight and if it fails, so the row never
-  appears half-built; once it answers, the database wins. `visible` is
-  filtered here too: a signed-in admin's RLS can read hidden rows.
+  The figures are the club's own claims in site_stats, read on the server
+  with the page (`initial`), so the first HTML holds exactly the published
+  figures. There is no built-in set. `visible` is filtered here too: a
+  signed-in admin's RLS can read hidden rows.
 
   While editing, the engine's figures editor renders every row instead,
   hidden ones included: the shown figures in this row, in the same cells
@@ -53,13 +52,16 @@ export function figureCell(count: number): string {
     : '@container flex-none w-[calc((100%-1rem)/2)] min-[700px]:w-[calc((100%-2rem)/3)]';
 }
 
-export default function ProofBand() {
-  const { data, loading, error } = useSupabaseQuery<SiteStat>('site_stats', { editList: true });
+export default function ProofBand({ initial }: { initial: SiteStat[] }) {
+  const { data, loading, error } = useSupabaseQuery<SiteStat>('site_stats', {
+    editList: true,
+    initialData: initial,
+  });
   const listEditing = useListEditBranch();
   const { text } = useSiteContent();
   const { editing } = useEditMode();
 
-  const stats = (loading || error ? SITE_STAT_FALLBACKS : data)
+  const stats = data
     .filter((stat) => stat.visible)
     .slice(0, LIMITS.MAX_SITE_STATS);
   const showResult = editing || text('home.results.result') !== '';

@@ -5,7 +5,6 @@ import Avatar from '@/components/ui/avatar';
 import Skeleton from '@/components/ui/skeleton';
 import { getPublicUrl } from '@/lib/supabase/storage';
 import { useReveal } from '@/lib/reveal';
-import { useSupabaseQuery } from '@/lib/supabase/hooks/use-supabase-query';
 import type { ExecArea, ExecGroup, Executive } from '@/types/database';
 import { ListEditBranch, useListEditBranch } from '@/edit/list-draft';
 import { useDraftAreas, useDraftFile } from '@/edit';
@@ -85,7 +84,8 @@ export function ExecutiveGridSkeleton() {
   The line under the name. With an area it is built from the role's short
   label and the area: "VP, Marketing". Without one it is the stored title,
   which keeps the page as it was until the area backfill has been reviewed.
-  The stored title is also used if the role or area has not loaded.
+  The roles and areas arrive with the page, so a built title never shows the
+  stored one first.
 */
 export function titleOf(executive: Executive, groups: ExecGroup[], areas: ExecArea[]): string {
   if (!executive.area_id) return executive.title;
@@ -102,18 +102,22 @@ export function titleOf(executive: Executive, groups: ExecGroup[], areas: ExecAr
   the Grip, the chips, and Remove in the tray. A visitor never downloads it
   (src/edit/list-draft.ts).
 */
-export default function ExecutiveGrid({ tiers }: { tiers: Executive[][] }) {
-  if (useListEditBranch()) return <ListEditBranch name="executives" props={{ executives: tiers.flat() }} />;
-  return <ExecutiveGridView tiers={tiers} />;
+interface GridProps {
+  tiers: Executive[][];
+  /** The roles and areas the page read, for the built titles. */
+  groups: ExecGroup[];
+  areas: ExecArea[];
 }
 
-function ExecutiveGridView({ tiers }: { tiers: Executive[][] }) {
+export default function ExecutiveGrid({ tiers, groups, areas }: GridProps) {
+  if (useListEditBranch())
+    return <ListEditBranch name="executives" props={{ executives: tiers.flat(), groups, areas }} />;
+  return <ExecutiveGridView tiers={tiers} groups={groups} areas={areas} />;
+}
+
+function ExecutiveGridView({ tiers, groups, areas: savedAreas }: GridProps) {
   const executives = tiers.flat();
 
-  /* Roles and areas are fetched only once someone has an area set. */
-  const needsLookups = executives.some((executive) => !!executive.area_id);
-  const { data: groups } = useSupabaseQuery<ExecGroup>('exec_groups', { enabled: needsLookups });
-  const { data: savedAreas } = useSupabaseQuery<ExecArea>('exec_areas', { enabled: needsLookups });
   /* An area added in edit mode and not yet published, so Preview shows the
      full built title instead of the stored one (cut at 40 characters). */
   const added = useDraftAreas();

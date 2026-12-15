@@ -18,7 +18,6 @@ import { SITE_IMAGES_BUCKET } from '@/lib/image-slots';
 import { getPublicUrl } from '@/lib/supabase/storage';
 import { useSupabaseQuery } from '@/lib/supabase/hooks/use-supabase-query';
 import { useSiteContent } from '@/providers/site-content-provider';
-import { EXEC_GROUP_FALLBACKS } from '@/lib/exec-group-fallbacks';
 import { cutTiers } from '@/lib/exec-tiers';
 import { registerHref } from '@/lib/event-display';
 import type { ListDraftApi, ListRowState, ListTable } from '@/edit/list-draft';
@@ -149,13 +148,24 @@ function fullAt(api: ListDraftApi, rows: Array<{ id: string }>, max: number, lin
 
 /* ── Executives ── */
 
-export function ExecutivesEditor({ executives }: { executives: Executive[] }) {
+export function ExecutivesEditor({
+  executives,
+  groups: pageGroups,
+  areas: pageAreas,
+}: {
+  executives: Executive[];
+  /** The roles and areas the page read on the server; the editor reads them live. */
+  groups: ExecGroup[];
+  areas: ExecArea[];
+}) {
   const table = 'executives';
   const api = useList<Executive>(table);
   const copy = COPY.list[table];
-  const { data: groupRows } = useSupabaseQuery<ExecGroup>('exec_groups');
-  const { data: areaRows } = useSupabaseQuery<ExecArea>('exec_areas', { orderBy: 'name' });
-  const groups = groupRows.length ? groupRows : EXEC_GROUP_FALLBACKS;
+  const { data: groups } = useSupabaseQuery<ExecGroup>('exec_groups', { initialData: pageGroups });
+  const { data: areaRows } = useSupabaseQuery<ExecArea>('exec_areas', {
+    orderBy: 'name',
+    initialData: pageAreas,
+  });
   const slugs = groups.map((g) => g.slug);
   const areas = [...areaRows, ...draftAreas().map((a) => ({ ...a, display_order: 0 }))].sort((a, b) =>
     a.name.localeCompare(b.name)

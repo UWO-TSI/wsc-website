@@ -215,6 +215,10 @@ Both follow from hard rule 1, never touch `supabase/`. Revisit them only with a 
 The rule: **a section reserves its own space from the first paint and fills in.** Nothing appears
 out of nowhere when a query resolves or an image decodes.
 
+On the public site the rows arrive with the page from the server, so a visitor never sees a list's
+loading state. The skeletons below are for edit mode, where the hooks read live, and for any query
+that has no server rows.
+
 Three things follow from it, and all three were wrong before:
 
 1. **The slab goes outside the async wrapper, not inside.** The band, its tone and its corner are
@@ -311,7 +315,13 @@ Complete. Every component on the public site and in `/admin` is on Floor, the pr
 
 ## The preloader handoff
 
-`usePreloader()` from `src/providers/preloader-provider.tsx` returns `{ complete, markComplete }`.
+`usePreloader()` from `src/providers/preloader-provider.tsx` returns `{ complete, markRailDone, hold }`.
+
+The page's copy and lists are in the server HTML (`src/lib/content/server.ts`), so the Curtain
+never waits for data. It lifts when its rail has filled and every hold is released. The hero photo
+takes a hold with `useCurtainHold()` and releases it from `RevealImage`'s `onReady` (load, error or
+empty slot), so the Curtain never lifts onto an empty slab. The hold is capped at 3 seconds, so a
+stalled image cannot keep a visitor on the Curtain.
 
 Motion law 2 gives the one orchestrated moment to the hero, and it has to start as the Curtain
 leaves rather than play underneath it. So the hero holds its reveal on `complete`:

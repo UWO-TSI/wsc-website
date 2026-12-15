@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabase/client';
 import { deleteFile, getPublicUrl, uploadFile } from '@/lib/supabase/storage';
 import { SITE_IMAGES_BUCKET } from '@/lib/image-slots';
+import { requestRevalidate } from '@/lib/content/revalidate';
+import type { ContentTag } from '@/lib/content/tags';
 import { deleteContentItem } from '@/lib/supabase/hooks/use-supabase-mutation';
 import { DRAFT_ID_PREFIX, type ListTable, type StoredListDraft } from '@/edit/list-draft';
 import {
@@ -50,6 +52,11 @@ import {
   to a row that was already deleted (in another tab, or by another admin)
   is dropped from the draft and counted apart from the failures.
 
+  Last, the server is told which tables were written, so the cached public
+  pages that read them are rebuilt from the database
+  (src/app/api/revalidate/route.ts). It runs even after a partial failure,
+  since some writes landed.
+
   Two tabs of one admin share one draft in IndexedDB, so Publish holds the
   'wsc-publish' lock and reads the draft again inside it: the second tab
   then sees what the first one published and does not insert it twice.
@@ -66,6 +73,8 @@ export interface Publisher {
   removeObject: (objectName: string) => Promise<void>;
   publicUrl: (objectName: string) => string | null;
   lists: ListPublisher;
+  /** Rebuild the cached public pages that read these tables. False if it could not be requested. */
+  revalidate: (tables: ContentTag[]) => Promise<boolean>;
 }
 
 export interface ListPublisher {
@@ -126,6 +135,8 @@ export interface PublishResult {
   /** Changes dropped because their row was already deleted elsewhere. */
   gone: number;
   expired: boolean;
+  /** False when the public pages could not be told to rebuild; they catch up on their own. */
+  revalidated: boolean;
 }
 
 const isExpired = (err: unknown) => {
@@ -145,7 +156,7 @@ export async function publishDraft(p: Publisher, altFor: (slot: string) => strin
 
 async function publishUnlocked(p: Publisher, altFor: (slot: string) => string): Promise<PublishResult> {
   if ((await p.session().catch(() => 'expired')) === 'expired') {
-    return { failed: changeCount(), gone: 0, expired: true };
+    return { failed: changeCount(), gone: 0, expired: true, revalidated: true };
   }
 
   let expired = false;
@@ -171,6 +182,12 @@ async function publishUnlocked(p: Publisher, altFor: (slot: string) => string): 
     }
   }
   const lists = listDrafts();
+  /* Every table this publish may write. Rebuilding one that ends up
+     unchanged costs one render, so this is taken before the writes. */
+  const touched = new Set<ContentTag>(lists.map(([table]) => table));
+  if (pendingTexts().length) touched.add('site_content');
+  if (uploads.length) touched.add('site_images');
+  if (pendingAreas().length) touched.add('exec_areas');
   const rowUploads = await uploadRowFiles(p.lists, lists, fail);
 
   // 2. Rows
@@ -214,8 +231,10 @@ async function publishUnlocked(p: Publisher, altFor: (slot: string) => string): 
     );
   }
 
+  const revalidated = await p.revalidate([...touched]);
+
   publishDone();
-  return { failed, gone: gone.n, expired };
+  return { failed, gone: gone.n, expired, revalidated };
 }
 
 /* ── Lists ── */
@@ -423,6 +442,7 @@ export const supabasePublisher: Publisher = {
   },
   removeObject: (objectName) => deleteFile(SITE_IMAGES_BUCKET, objectName),
   publicUrl: (objectName) => getPublicUrl(SITE_IMAGES_BUCKET, objectName),
+  revalidate: requestRevalidate,
   lists: {
     insertArea: async (name) => {
       const { data, error } = await supabase.from('exec_areas').insert({ name }).select('id').single();

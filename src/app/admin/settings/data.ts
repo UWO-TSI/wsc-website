@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase/client';
 import { classifyError } from '@/lib/error-utils';
+import { requestRevalidate } from '@/lib/content/revalidate';
 import type { AdminInvite, AdminLastSignIn, AdminRow, ExecArea, ExecGroup } from '@/types/database';
 
 /*
@@ -159,16 +160,25 @@ function oneRow(r: { data: unknown[] | null; error: { message?: string; code?: s
   if (!r.data?.length) throw new SettingsError('refused');
 }
 
+/* Roles and areas render on the public team page, which is cached
+   (src/lib/content/server.ts). After a write the page is rebuilt from the
+   database. The roster is included because a role or area change can
+   change executives rows too. Not awaited: the write has landed, and the
+   cache catches up on its own if the request fails. */
+const rebuildTeamPage = () => void requestRevalidate(['exec_groups', 'exec_areas', 'executives']);
+
 export async function saveRole(id: string | null, fields: RoleFields, order: number): Promise<void> {
   oneRow(
     id
       ? await supabase.from('exec_groups').update(fields).eq('id', id).select('id')
       : await supabase.from('exec_groups').insert({ ...fields, display_order: order }).select('id')
   );
+  rebuildTeamPage();
 }
 
 export async function deleteRole(id: string): Promise<void> {
   oneRow(await supabase.from('exec_groups').delete().eq('id', id).select('id'));
+  rebuildTeamPage();
 }
 
 export async function saveArea(id: string | null, name: string, order: number): Promise<void> {
@@ -177,8 +187,10 @@ export async function saveArea(id: string | null, name: string, order: number): 
       ? await supabase.from('exec_areas').update({ name }).eq('id', id).select('id')
       : await supabase.from('exec_areas').insert({ name, display_order: order }).select('id')
   );
+  rebuildTeamPage();
 }
 
 export async function deleteArea(id: string): Promise<void> {
   oneRow(await supabase.from('exec_areas').delete().eq('id', id).select('id'));
+  rebuildTeamPage();
 }

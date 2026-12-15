@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Instrument_Sans } from "next/font/google";
 import ClientLayout from "@/components/layout/client-layout";
 import { SHARED_OPEN_GRAPH } from "@/lib/page-metadata";
+import { getSiteContent, getSiteImages } from "@/lib/content/server";
 import "./globals.css";
 
 /* Three families, each with one job. Mixing the jobs is how this stops
@@ -27,9 +28,9 @@ export const metadata: Metadata = {
   },
   /*
     The description, canonical and og:url here are the home page's: the home
-    page is a client component and cannot export metadata, so it takes the
-    root's. Every other route sets its own through pageMetadata or
-    UNLISTED_METADATA (src/lib/page-metadata.ts).
+    page sets no metadata of its own, so it takes the root's. Every other
+    route sets its own through pageMetadata or UNLISTED_METADATA
+    (src/lib/page-metadata.ts).
 
     The share image is src/app/opengraph-image.png, a Next file convention:
     Next serves it at /opengraph-image.png. SHARED_OPEN_GRAPH names that
@@ -49,11 +50,26 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+/* The day this render was made, in the club's time zone, as YYYY-MM-DD.
+   Hydration uses it for anything date-dependent (useToday), because the
+   HTML may be served from the cache on a later day. */
+function renderedOn(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+}
+
+/*
+  Every public page's editable copy and photos are read here, on the server,
+  so the HTML already holds what the admin published
+  (src/lib/content/server.ts). A failed read throws: Vercel then keeps the
+  last good render rather than serving anything else.
+*/
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [content, images] = await Promise.all([getSiteContent(), getSiteImages()]);
+
   return (
     <html
       lang="en"
@@ -61,7 +77,9 @@ export default function RootLayout({
       className={`${archivo.variable} ${instrumentSans.variable}`}
     >
       <body>
-        <ClientLayout>{children}</ClientLayout>
+        <ClientLayout content={content} images={images} renderedOn={renderedOn()}>
+          {children}
+        </ClientLayout>
       </body>
     </html>
   );
